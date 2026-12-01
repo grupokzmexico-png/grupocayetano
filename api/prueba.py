@@ -6,12 +6,16 @@ No guarda nada y no se conecta al SAT. La app real sigue siendo app.py
 """
 import json
 import os
+import sys
 
-from flask import Flask, Response, send_from_directory
+RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if RAIZ not in sys.path:
+    sys.path.insert(0, RAIZ)
 
-from cfdi_lib import CATALOGO, PLANTILLA_BASICA, PLANTILLA_CIERRE, TIPOS_CFDI
+from flask import Flask, Response, send_from_directory  # noqa: E402
 
-RAIZ = os.path.dirname(os.path.abspath(__file__))
+from cfdi_lib import CATALOGO, PLANTILLA_BASICA, PLANTILLA_CIERRE, TIPOS_CFDI  # noqa: E402
+
 AVISO = "Versión de prueba en línea: aquí no se conecta al SAT. Usa la app en tu PC (Iniciar.bat)."
 
 app = Flask(__name__)

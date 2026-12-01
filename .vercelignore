@@ -1,10 +1,10 @@
-# Versión de prueba en Vercel: solo main.py + interfaz.html + ui/ + cfdi_lib.py
+# Versión de prueba en Vercel: solo api/prueba.py + interfaz.html + ui/ + cfdi_lib.py
 app.py
 portal.py
 *.bat
 LEEME.txt
 interfaz_v3_anterior.html
-api/
+api/index.py
 nube/
 web/
 certs/
