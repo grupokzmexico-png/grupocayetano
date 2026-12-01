@@ -1,0 +1,65 @@
+DESCARGA SAT - VARIOS RFC
+=========================
+
+COMO INSTALAR (una sola vez)
+1. Descomprime esta carpeta en un lugar fijo, por ejemplo Documentos\DescargaSAT.
+2. Doble clic en Instalar.bat. Si no tienes Python, lo instala; despues abre
+   Instalar.bat otra vez.
+   Si ya tenias la version anterior: copia estos archivos encima de la carpeta
+   vieja (se conservan tus RFC y descargas) y no hace falta reinstalar.
+
+COMO USAR
+1. Doble clic en Iniciar.bat. Se abre una ventana negra (dejala abierta) y el
+   navegador con la app.
+2. MIS CLIENTES: agrega cada contribuyente de una de dos formas:
+   - Con e.firma (.cer, .key y contrasena). Recomendado: sin captcha.
+   - Con RFC y contrasena del SAT. Te muestra el captcha del SAT y lo escribes.
+     La sesion dura mientras la uses; si se cierra, pulsa "Entrar al SAT".
+3. DESCARGA CFDI: marca los RFC, fechas, Emitidos/Recibidos y "Solicitar al SAT".
+4. ALMACEN CFDI: cuantos XML tienes por RFC y mes, y abre las carpetas.
+5. REPORTES EXCEL: elige RFC, plantilla y periodo y pulsa "Generar Excel".
+
+PLANTILLAS DE REPORTE
+- "Cierre mensual (hoja XML)" sale con las mismas 44 columnas y el mismo orden
+  que la hoja XML de tu archivo de cierre (encabezados en la fila 3). Copia
+  desde la fila 4 y pegalo en tu tabla XML.
+- En "Plantillas" puedes agregar, quitar, renombrar y reordenar columnas.
+  "Guardar como nueva" crea otra plantilla con otro nombre (una por proyecto).
+- La columna "Estado SAT" se llena cuando la app conoce el estatus: descargas
+  con contrasena, XML recibidos con e.firma, o cuando pides "Solo listado con
+  estatus" del mismo periodo. Si no lo conoce, queda en blanco.
+
+DISENO
+- La pantalla usa Tabler (framework libre basado en Bootstrap). Sus archivos
+  estan en la carpeta ui; no la borres o la app se vera sin formato.
+- Abajo a la izquierda hay boton de Modo oscuro / Modo claro.
+- interfaz_v3_anterior.html es el diseno anterior, por si quieres regresar.
+
+DONDE QUEDAN LOS ARCHIVOS
+Descargas\RFC\Emitidos\AAAA\MM\UUID.xml
+Descargas\RFC\Recibidos\AAAA\MM\UUID.xml
+Descargas\RFC\Reportes\      (los Excel generados)
+Descargas\RFC\Listados\      (listados del portal con estatus, en CSV)
+Descargas\RFC\_paquetes\     (los .zip originales del SAT, de respaldo)
+
+REGLAS DEL SAT QUE CONVIENE SABER
+Con e.firma:
+- Solo e.firma vigente (no el CSD de facturar).
+- XML recibidos: el SAT solo entrega los vigentes.
+- El SAT limita cuantas veces se pide exactamente el mismo periodo. Si marca
+  "agotado" o "duplicada", cambia un dia el rango.
+- Cada paquete se puede bajar del SAT solo 2 veces; por eso se guarda el .zip.
+Con RFC y contrasena:
+- Captcha en cada inicio de sesion.
+- Maximo 2,000 XML al dia por RFC. Si se alcanza, pulsa Reintentar al dia
+  siguiente: lo ya descargado no se vuelve a bajar.
+- Si el SAT cambia su pagina, este modo puede dejar de funcionar hasta
+  actualizar la app.
+
+SEGURIDAD
+- La app solo escucha en esta computadora (127.0.0.1) y solo se comunica con
+  el SAT.
+- El .cer y el .key se copian a datos\efirmas dentro de esta carpeta. Cuida
+  esta carpeta como cuidas tus e.firmas; no la subas a la nube ni la compartas.
+- Las contrasenas no se guardan en archivos. Si marcas "Recordar", van al
+  Administrador de credenciales de Windows.

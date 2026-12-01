@@ -1,0 +1,893 @@
+<!DOCTYPE html>
+<html lang="es" data-bs-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Descarga SAT</title>
+<script>try { if (localStorage.getItem("tema") === "dark") document.documentElement.setAttribute("data-bs-theme", "dark"); } catch (e) {}</script>
+<link rel="stylesheet" href="/ui/tabler.min.css" onerror="document.documentElement.classList.add('sin-diseno')">
+<style>
+  /* Si el diseño no carga (app vieja abierta), no dejar que nada se desborde y avisar qué hacer */
+  .sin-diseno svg { max-width:24px; max-height:24px; }
+  .sin-diseno aside svg[width="34"] { max-width:34px; max-height:34px; }
+  .sin-diseno .hero-deco { display:none; }
+  #faltaDiseno { display:none; }
+  .sin-diseno #faltaDiseno { display:block; position:sticky; top:0; z-index:3000; background:#BC3226; color:#fff; padding:14px 18px; font:600 15px/1.4 "Segoe UI", sans-serif; }
+  /* Color principal de la app (verde jade) sobre Tabler */
+  :root, :root[data-bs-theme] { --tblr-primary: oklch(55% 0.115 170deg); --tblr-primary-rgb: 11,138,106; --tblr-primary-lt-rgb: 226,244,238; }
+  .vista { display:none; } .vista.activa { display:block; }
+  .num { text-align:right !important; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .tabnum { font-variant-numeric:tabular-nums; }
+  .rfc { font-weight:600; letter-spacing:.02em; font-variant-numeric:tabular-nums; }
+  .kpi { font-size:1.55rem; font-weight:700; line-height:1.2; font-variant-numeric:tabular-nums; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .navbar-brand-text { font-weight:700; font-size:1.05rem; letter-spacing:.01em; }
+  .brand-sub { font-size:.72rem; opacity:.65; font-weight:400; display:block; margin-top:1px; }
+  .menu-grupo { padding:1rem 1.25rem .35rem; font-size:.7rem; text-transform:uppercase; letter-spacing:.06em; opacity:.55; }
+  .pie-menu { font-size:.8rem; }
+  pre.log { margin:0; max-height:460px; overflow:auto; font-size:12.5px; line-height:1.6; white-space:pre-wrap; border-radius:0 0 var(--tblr-border-radius) var(--tblr-border-radius); }
+  pre.log.corto { max-height:300px; }
+
+  /* aviso flotante */
+  #aviso { position:fixed; right:20px; bottom:20px; max-width:440px; padding:12px 16px; border-radius:10px; color:#fff; z-index:2000;
+           background:#1d273b; box-shadow:0 8px 28px rgba(0,0,0,.28); display:none; font-weight:500; }
+  #aviso.mal { background:var(--tblr-danger); }
+
+  /* ventana de captcha */
+  dialog.dlg { padding:0; border:0; border-radius:12px; width:min(440px, 92vw); background:var(--tblr-bg-surface); color:var(--tblr-body-color); box-shadow:0 18px 60px rgba(0,0,0,.35); }
+  dialog.dlg::backdrop { background:rgba(15,23,42,.55); }
+  #capImg { height:64px; border:1px solid var(--tblr-border-color); border-radius:8px; background:#fff; display:block; }
+
+  /* gráfica de barras emitido / recibido */
+  .graf { display:flex; align-items:flex-end; justify-content:space-evenly; gap:10px; height:200px; padding-top:22px; border-bottom:1px solid var(--tblr-border-color); }
+  .mes { flex:0 1 110px; min-width:0; height:100%; display:flex; flex-direction:column; justify-content:flex-end; align-items:center; background:none; border:0; padding:0; cursor:pointer; font:inherit; position:relative; border-radius:6px 6px 0 0; color:inherit; }
+  .mes:hover, .mes:focus-visible { background:var(--tblr-bg-surface-secondary); outline:none; }
+  .mes.sel { background:var(--tblr-primary-lt); }
+  .mes .par { display:flex; align-items:flex-end; gap:3px; height:100%; width:100%; justify-content:center; }
+  .mes .par i { display:block; width:36%; max-width:26px; min-height:2px; border-radius:4px 4px 0 0; }
+  .mes em { position:absolute; top:100%; margin-top:6px; font-style:normal; font-size:12px; color:var(--tblr-secondary); white-space:nowrap; }
+  .mes .tip { display:none; position:absolute; bottom:100%; left:50%; transform:translateX(-50%); background:#1d273b; color:#fff; padding:7px 10px; border-radius:8px; font-size:12.5px; white-space:nowrap; z-index:5; text-align:left; line-height:1.5; pointer-events:none; }
+  .mes:hover .tip, .mes:focus-visible .tip { display:block; }
+  .graf-pie { margin-top:30px; }
+
+  /* editor de columnas */
+  .cols { display:grid; gap:6px; max-height:440px; overflow:auto; padding-right:4px; }
+  .col-ed { display:grid; grid-template-columns:34px 1fr 1fr auto; gap:8px; align-items:center; }
+  .col-ed .n { color:var(--tblr-secondary); font-size:12.5px; text-align:right; font-variant-numeric:tabular-nums; }
+  .form-selectgroup-label .rfc { margin-right:4px; }
+  @media (prefers-reduced-motion:no-preference) { .progress-bar { transition:width .35s ease; } }
+
+  /* ---------- acabado visual ---------- */
+  body { background:#F3F6F5; }
+  [data-bs-theme=dark] body { background:var(--tblr-body-bg); }
+  .card { border-radius:14px; border-color:rgba(15,40,33,.07); box-shadow:0 1px 2px rgba(16,24,40,.04), 0 6px 18px rgba(16,24,40,.05); }
+  [data-bs-theme=dark] .card { border-color:rgba(255,255,255,.06); box-shadow:none; }
+  .card-header { border-top-left-radius:14px !important; border-top-right-radius:14px !important; }
+  .card-title { font-weight:650; }
+  .page-title { font-size:1.45rem; font-weight:700; }
+  .icono-vista { width:46px; height:46px; border-radius:12px; flex:none; }
+  .icono-vista .icon { width:24px; height:24px; }
+
+  /* menú lateral verde oscuro */
+  aside.navbar-vertical { background:linear-gradient(180deg, #0B2F27 0%, #0E1F1B 100%) !important; border-right:0; }
+  aside .nav-link { border-radius:9px; margin:1px 10px; padding-left:12px !important; transition:background-color .15s; }
+  aside .nav-link:hover { background:rgba(255,255,255,.06); }
+  aside .nav-item.active .nav-link { background:rgba(52,211,166,.16); color:#fff !important; font-weight:600; box-shadow:inset 3px 0 0 #34D3A6; }
+  aside .nav-item.active .nav-link-icon { color:#34D3A6 !important; }
+
+  /* barra superior */
+  .topbar { position:sticky; top:0; z-index:1020; background:rgba(243,246,245,.85); backdrop-filter:blur(10px); border-bottom:1px solid rgba(15,40,33,.06); }
+  [data-bs-theme=dark] .topbar { background:rgba(21,31,44,.85); border-bottom-color:rgba(255,255,255,.06); }
+  .topbar .container-xl { min-height:60px; }
+
+  /* bienvenida */
+  .hero { position:relative; overflow:hidden; border-radius:18px; color:#fff; padding:30px 34px;
+          background:radial-gradient(circle at 85% 20%, rgba(52,211,166,.35), transparent 45%), linear-gradient(135deg, #0B8A6A 0%, #08664F 55%, #0A4B5E 100%);
+          box-shadow:0 10px 30px rgba(8,102,79,.25); }
+  .hero h1 { font-size:2rem; font-weight:750; margin:0 0 6px; letter-spacing:-.01em; color:#fff; }
+  .hero .hero-fecha { opacity:.8; font-size:.9rem; margin-bottom:6px; }
+  .hero p { opacity:.92; font-size:1rem; margin:0 0 18px; max-width:72ch; padding-right:240px; }
+  @media (max-width:991px) { .hero p { padding-right:0; } }
+  .hero .btn-blanco { background:#fff; color:#08664F; border:0; font-weight:600; }
+  .hero .btn-blanco:hover { background:#E9FBF4; color:#08664F; }
+  .hero .btn-vidrio { background:rgba(255,255,255,.14); color:#fff; border:1px solid rgba(255,255,255,.3); font-weight:600; }
+  .hero .btn-vidrio:hover { background:rgba(255,255,255,.24); color:#fff; }
+  .hero-deco { position:absolute; right:28px; top:50%; transform:translateY(-50%); width:220px; height:170px; opacity:.95; pointer-events:none; }
+  @media (max-width:991px) { .hero-deco { display:none; } }
+
+  /* tarjetas de resumen */
+  .card-sm .avatar { width:48px; height:48px; border-radius:12px; }
+  .card-sm .avatar .icon { width:24px; height:24px; }
+
+  /* botones de selección: marcados en verde sólido */
+  .form-selectgroup-input:checked + .form-selectgroup-label { background:var(--tblr-primary); border-color:var(--tblr-primary); color:#fff; }
+  .form-selectgroup-input:checked + .form-selectgroup-label .text-secondary { color:rgba(255,255,255,.8) !important; }
+  .form-selectgroup-label { transition:background-color .15s, color .15s; }
+</style>
+</head>
+<body>
+<div id="faltaDiseno" role="alert">La app que está abierta es una versión anterior y no puede mostrar el diseño nuevo. Cierra la ventana negra, abre Iniciar.bat otra vez y recarga esta página.</div>
+<div class="page">
+  <!-- ============ MENÚ LATERAL ============ -->
+  <aside class="navbar navbar-vertical navbar-expand-lg" data-bs-theme="dark">
+    <div class="container-fluid">
+      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#menu" aria-controls="menu" aria-expanded="false" aria-label="Abrir menú">
+        <span class="navbar-toggler-icon"></span>
+      </button>
+      <div class="navbar-brand navbar-brand-autodark py-lg-3">
+        <a href="#inicio" data-v="inicio" class="d-flex align-items-center gap-2 text-reset text-decoration-none">
+          <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="9" fill="#0B8A6A"/><path d="M10 9.5h9.5l4.5 4.5V24.5H10z" fill="none" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/><path d="M17 14v6.5m0 0l-2.8-2.8M17 20.5l2.8-2.8" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span class="navbar-brand-text text-start">Descarga SAT<span class="brand-sub">CFDI de todos tus RFC</span></span>
+        </a>
+      </div>
+      <div class="collapse navbar-collapse" id="menu">
+        <ul class="navbar-nav pt-lg-2">
+          <li class="nav-item active"><a class="nav-link" href="#inicio" data-v="inicio"><span class="nav-link-icon"><i data-ico="home"></i></span><span class="nav-link-title">Inicio</span></a></li>
+          <li class="nav-item"><a class="nav-link" href="#clientes" data-v="clientes"><span class="nav-link-icon"><i data-ico="users"></i></span><span class="nav-link-title">Mis clientes</span></a></li>
+          <li class="nav-item"><a class="nav-link" href="#descarga" data-v="descarga"><span class="nav-link-icon"><i data-ico="cloud-download"></i></span><span class="nav-link-title">Descargar CFDI</span><span class="badge bg-primary text-white ms-auto" id="nActivas" hidden></span></a></li>
+          <li class="menu-grupo">Trabajar con los XML</li>
+          <li class="nav-item"><a class="nav-link" href="#visor" data-v="visor"><span class="nav-link-icon"><i data-ico="file-invoice"></i></span><span class="nav-link-title">Comprobantes</span></a></li>
+          <li class="nav-item"><a class="nav-link" href="#reportes" data-v="reportes"><span class="nav-link-icon"><i data-ico="file-spreadsheet"></i></span><span class="nav-link-title">Reportes Excel</span></a></li>
+          <li class="nav-item"><a class="nav-link" href="#almacen" data-v="almacen"><span class="nav-link-icon"><i data-ico="folders"></i></span><span class="nav-link-title">Almacén</span></a></li>
+          <li class="nav-item"><a class="nav-link" href="#bitacora" data-v="bitacora"><span class="nav-link-icon"><i data-ico="notebook"></i></span><span class="nav-link-title">Bitácora</span></a></li>
+        </ul>
+        <div class="mt-auto px-3 pb-3 pt-4 pie-menu">
+          <div class="d-flex align-items-center gap-2 mb-3"><span id="pieDot" class="status-dot status-dot-animated status-green"></span><span id="pieTxt" class="text-secondary">Funcionando en esta computadora</span></div>
+          <button type="button" class="btn btn-sm btn-ghost-secondary w-100 justify-content-start" id="btnTema"><i data-ico="moon"></i><span id="temaTxt">Modo oscuro</span></button>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <div class="page-wrapper">
+  <header class="topbar d-print-none"><div class="container-xl d-flex align-items-center gap-3">
+    <div class="text-secondary fecha" id="topFecha"></div>
+    <div class="ms-auto d-flex align-items-center gap-2">
+      <div class="text-end lh-sm d-none d-sm-block"><div class="fw-bold" id="topNombre"></div><div class="small text-secondary" id="topSaludo"></div></div>
+      <span class="avatar bg-primary text-white fw-bold" id="topAvatar"></span>
+    </div>
+  </div></header>
+
+<!-- ============ INICIO ============ -->
+<div class="vista activa" id="v-inicio">
+  <div class="page-body"><div class="container-xl">
+    <div class="hero mb-4">
+      <div class="hero-fecha" id="heroFecha"></div>
+      <h1 id="heroSaludo">Hola</h1>
+      <p id="heroResumen">Cargando tu resumen…</p>
+      <div class="d-flex flex-wrap gap-2">
+        <button class="btn btn-blanco" onclick="ir('descarga')"><i data-ico="cloud-download"></i>Descargar CFDI</button>
+        <button class="btn btn-vidrio" onclick="ir('reportes')"><i data-ico="file-spreadsheet"></i>Generar reporte</button>
+        <button class="btn btn-vidrio" onclick="ir('visor')"><i data-ico="file-invoice"></i>Ver comprobantes</button>
+      </div>
+      <svg class="hero-deco" viewBox="0 0 220 170" aria-hidden="true">
+        <circle cx="160" cy="40" r="70" fill="rgba(255,255,255,.07)"/><circle cx="60" cy="150" r="45" fill="rgba(255,255,255,.06)"/>
+        <g transform="rotate(-8 90 90)"><rect x="40" y="28" width="96" height="122" rx="12" fill="rgba(255,255,255,.16)" stroke="rgba(255,255,255,.35)"/>
+          <rect x="56" y="48" width="40" height="7" rx="3.5" fill="rgba(255,255,255,.7)"/><rect x="56" y="66" width="64" height="5" rx="2.5" fill="rgba(255,255,255,.4)"/>
+          <rect x="56" y="80" width="56" height="5" rx="2.5" fill="rgba(255,255,255,.4)"/><rect x="56" y="94" width="64" height="5" rx="2.5" fill="rgba(255,255,255,.4)"/>
+          <rect x="56" y="118" width="30" height="9" rx="4.5" fill="#34D3A6"/></g>
+        <rect x="104" y="44" width="96" height="122" rx="12" fill="#fff"/>
+        <text x="120" y="72" font-family="Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#08664F">CFDI</text>
+        <rect x="120" y="84" width="64" height="5" rx="2.5" fill="#D5E8E1"/><rect x="120" y="97" width="52" height="5" rx="2.5" fill="#D5E8E1"/><rect x="120" y="110" width="60" height="5" rx="2.5" fill="#D5E8E1"/>
+        <rect x="120" y="134" width="34" height="14" rx="7" fill="#0B8A6A"/><path d="M131 141l3 3l6 -6" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+    <div class="row row-deck row-cards">
+      <div class="col-sm-6 col-lg-3"><div class="card card-sm"><div class="card-body"><div class="row align-items-center">
+        <div class="col-auto"><span class="bg-primary text-white avatar"><i data-ico="users"></i></span></div>
+        <div class="col"><div class="text-secondary">Contribuyentes</div><div class="kpi" id="tRfc">0</div><div class="small text-secondary" id="tListos">0 con acceso abierto</div></div>
+      </div></div></div></div>
+      <div class="col-sm-6 col-lg-3"><div class="card card-sm"><div class="card-body"><div class="row align-items-center">
+        <div class="col-auto"><span class="bg-yellow text-white avatar"><i data-ico="clock"></i></span></div>
+        <div class="col"><div class="text-secondary">Solicitudes en proceso</div><div class="kpi" id="tActivas">0</div><div class="small text-secondary" id="tErrores">sin errores</div></div>
+      </div></div></div></div>
+      <div class="col-sm-6 col-lg-3"><div class="card card-sm"><div class="card-body"><div class="row align-items-center">
+        <div class="col-auto"><span class="bg-azure text-white avatar"><i data-ico="server"></i></span></div>
+        <div class="col"><div class="text-secondary">XML en el almacén</div><div class="kpi" id="tXml">–</div><div class="small text-secondary" id="tMeses">&nbsp;</div></div>
+      </div></div></div></div>
+      <div class="col-sm-6 col-lg-3"><div class="card card-sm"><div class="card-body"><div class="row align-items-center">
+        <div class="col-auto"><span class="bg-purple text-white avatar"><i data-ico="calendar"></i></span></div>
+        <div class="col"><div class="text-secondary">Último mes descargado</div><div class="kpi" id="tUltimo">–</div><div class="small text-secondary" id="tUltimoN">&nbsp;</div></div>
+      </div></div></div></div>
+
+      <div class="col-12"><div class="card">
+        <div class="card-header"><h3 class="card-title">Contribuyentes</h3><div class="card-actions"><button class="btn btn-sm" onclick="ir('clientes')"><i data-ico="user-plus"></i>Agregar</button></div></div>
+        <div class="table-responsive"><table class="table card-table table-vcenter"><tbody id="iniRfcs"></tbody></table></div>
+      </div></div>
+    </div>
+  </div></div>
+</div>
+
+<!-- ============ CLIENTES ============ -->
+<div class="vista" id="v-clientes">
+  <div class="page-header d-print-none"><div class="container-xl"><div class="row g-2 align-items-center">
+    <div class="col"><div class="page-pretitle">Contribuyentes</div><h2 class="page-title">Mis clientes</h2><div class="text-secondary mt-1">Cada contribuyente entra con su e.firma o con su RFC y contraseña del SAT.</div></div>
+  </div></div></div>
+  <div class="page-body"><div class="container-xl">
+    <div class="card mb-3">
+      <div class="table-responsive"><table class="table card-table table-vcenter">
+        <thead><tr><th>Contribuyente</th><th>Acceso</th><th>Vence e.firma</th><th>Estado</th><th class="w-1"></th></tr></thead>
+        <tbody id="rfcs"></tbody>
+      </table></div>
+    </div>
+    <div class="card">
+      <div class="card-header">
+        <h3 class="card-title">Agregar contribuyente</h3>
+        <div class="card-actions">
+          <nav class="nav nav-segmented" role="tablist">
+            <button type="button" class="nav-link active" id="pEf"><i data-ico="key"></i>Con e.firma</button>
+            <button type="button" class="nav-link" id="pCi"><i data-ico="lock"></i>Con RFC y contraseña</button>
+          </nav>
+        </div>
+      </div>
+      <div class="card-body">
+        <div id="altaEf">
+          <div class="row g-3 align-items-end">
+            <div class="col-md-3"><label class="form-label" for="cer">Certificado (.cer)</label><input type="file" class="form-control" id="cer" accept=".cer"></div>
+            <div class="col-md-3"><label class="form-label" for="key">Clave privada (.key)</label><input type="file" class="form-control" id="key" accept=".key"></div>
+            <div class="col-md-3"><label class="form-label" for="pass">Contraseña de la e.firma</label><input type="password" class="form-control" id="pass" autocomplete="off"></div>
+            <div class="col-auto"><label class="form-check mb-2"><input class="form-check-input" type="checkbox" id="recordar"><span class="form-check-label">Recordar</span></label></div>
+            <div class="col-auto"><button class="btn btn-primary" id="btnAlta"><i data-ico="plus"></i>Agregar</button></div>
+          </div>
+          <div class="form-hint mt-3">Sin captcha y hasta 200,000 XML por solicitud. El RFC y el nombre se leen del certificado.</div>
+        </div>
+        <div id="altaCi" hidden>
+          <div class="row g-3 align-items-end">
+            <div class="col-md-3"><label class="form-label" for="ciRfc">RFC</label><input type="text" class="form-control text-uppercase" id="ciRfc" maxlength="13"></div>
+            <div class="col-md-5"><label class="form-label" for="ciNombre">Nombre para identificarlo</label><input type="text" class="form-control" id="ciNombre"></div>
+            <div class="col-auto"><button class="btn btn-primary" id="btnAltaCi"><i data-ico="lock"></i>Entrar al SAT</button></div>
+          </div>
+          <div class="form-hint mt-3">Te mostramos el captcha del SAT; al entrar por primera vez el RFC queda guardado. El SAT permite 2,000 XML al día por RFC.</div>
+        </div>
+      </div>
+    </div>
+  </div></div>
+</div>
+
+<!-- ============ DESCARGA ============ -->
+<div class="vista" id="v-descarga">
+  <div class="page-header d-print-none"><div class="container-xl"><div class="row g-2 align-items-center">
+    <div class="col"><div class="page-pretitle">SAT</div><h2 class="page-title">Descargar CFDI</h2><div class="text-secondary mt-1">Pide los XML al SAT y sigue el avance de cada solicitud.</div></div>
+  </div></div></div>
+  <div class="page-body"><div class="container-xl">
+    <div class="card mb-3">
+      <div class="card-header"><h3 class="card-title">Nueva descarga</h3></div>
+      <div class="card-body">
+        <div class="form-label">Contribuyentes</div>
+        <div id="chkRfcs" class="form-selectgroup mb-3"></div>
+        <div class="row g-3 align-items-end">
+          <div class="col-sm-6 col-md-2"><label class="form-label" for="desde">Desde</label><input type="date" class="form-control" id="desde"></div>
+          <div class="col-sm-6 col-md-2"><label class="form-label" for="hasta">Hasta</label><input type="date" class="form-control" id="hasta"></div>
+          <div class="col-auto"><div class="form-label">Comprobantes</div>
+            <div class="form-selectgroup">
+              <label class="form-selectgroup-item"><input type="checkbox" class="form-selectgroup-input" id="emitidos" checked><span class="form-selectgroup-label">Emitidos</span></label>
+              <label class="form-selectgroup-item"><input type="checkbox" class="form-selectgroup-input" id="recibidos" checked><span class="form-selectgroup-label">Recibidos</span></label>
+            </div></div>
+          <div class="col-sm-6 col-md-3"><label class="form-label" for="formato">Qué bajar</label><select class="form-select" id="formato"><option value="CFDI">XML completos</option><option value="Metadata">Solo listado con estatus</option></select></div>
+          <div class="col-auto"><button class="btn btn-primary" id="btnDescargar"><i data-ico="cloud-download"></i>Solicitar al SAT</button></div>
+        </div>
+        <div class="form-hint mt-3">Se crea una solicitud por mes y por RFC. Con e.firma el SAT tarda de minutos a horas en preparar los paquetes; con contraseña la descarga empieza de inmediato mientras la sesión esté abierta.</div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header"><h3 class="card-title">Solicitudes</h3><div class="card-actions"><button class="btn btn-sm" id="btnLimpiar"><i data-ico="trash"></i>Quitar las terminadas</button></div></div>
+      <div class="table-responsive"><table class="table card-table table-vcenter">
+        <thead><tr><th>Contribuyente</th><th>Tipo</th><th>Periodo</th><th>Estado</th><th class="num">CFDI</th><th>Detalle</th><th class="w-1"></th></tr></thead>
+        <tbody id="jobs"></tbody>
+      </table></div>
+    </div>
+  </div></div>
+</div>
+
+<!-- ============ COMPROBANTES ============ -->
+<div class="vista" id="v-visor">
+  <div class="page-header d-print-none"><div class="container-xl"><div class="row g-3 align-items-center">
+    <div class="col"><div class="page-pretitle">Almacén</div><h2 class="page-title">Comprobantes</h2><div class="text-secondary mt-1">Los XML que ya tienes en esta computadora, con sus importes.</div></div>
+    <div class="col-12 col-xl-auto ms-auto"><div class="d-flex flex-wrap gap-2">
+      <select class="form-select w-auto" id="viRfc" aria-label="Contribuyente"></select>
+      <div class="input-group w-auto"><span class="input-group-text">Desde</span><input type="date" class="form-control" id="viDesde"></div>
+      <div class="input-group w-auto"><span class="input-group-text">Hasta</span><input type="date" class="form-control" id="viHasta"></div>
+      <button class="btn btn-primary" id="viVer"><i data-ico="search"></i>Ver</button>
+    </div></div>
+  </div></div></div>
+  <div class="page-body"><div class="container-xl">
+    <div class="row row-deck row-cards">
+      <div class="col-sm-6 col-lg-3"><div class="card"><div class="card-body">
+        <div class="d-flex align-items-center mb-1"><div class="subheader">Facturado (emitidos)</div><span class="ms-auto text-primary"><i data-ico="receipt"></i></span></div>
+        <div class="kpi" id="viEmi">–</div><div class="small text-secondary" id="viEmiN">&nbsp;</div></div></div></div>
+      <div class="col-sm-6 col-lg-3"><div class="card"><div class="card-body">
+        <div class="d-flex align-items-center mb-1"><div class="subheader">Compras y gastos (recibidos)</div><span class="ms-auto text-blue"><i data-ico="receipt"></i></span></div>
+        <div class="kpi" id="viRec">–</div><div class="small text-secondary" id="viRecN">&nbsp;</div></div></div></div>
+      <div class="col-sm-6 col-lg-3"><div class="card"><div class="card-body">
+        <div class="d-flex align-items-center mb-1"><div class="subheader">IVA trasladado</div><span class="ms-auto text-primary"><i data-ico="arrows-exchange"></i></span></div>
+        <div class="kpi" id="viIvaE">–</div><div class="small text-secondary">de lo que facturaste</div></div></div></div>
+      <div class="col-sm-6 col-lg-3"><div class="card"><div class="card-body">
+        <div class="d-flex align-items-center mb-1"><div class="subheader">IVA de lo recibido</div><span class="ms-auto text-blue"><i data-ico="arrows-exchange"></i></span></div>
+        <div class="kpi" id="viIvaR">–</div><div class="small text-secondary" id="viDif">&nbsp;</div></div></div></div>
+
+      <div class="col-lg-8" id="viGrafPanel" hidden><div class="card"><div class="card-body">
+        <div class="d-flex flex-wrap align-items-center mb-1">
+          <h3 class="card-title mb-0">Emitido y recibido por mes</h3>
+          <div class="ms-auto small text-secondary"><span class="legend me-1" style="background:var(--tblr-primary)"></span>Emitido <span class="legend ms-3 me-1" style="background:var(--tblr-blue)"></span>Recibido</div>
+        </div>
+        <div class="graf" id="viGraf" role="img" aria-label="Barras de emitido y recibido neto por mes"></div>
+        <div class="form-hint graf-pie">Ingresos menos notas de crédito, sin cancelados, en pesos. Haz clic en un mes para ver sus comprobantes.</div>
+      </div></div></div>
+      <div class="col-lg-4"><div class="card"><div class="card-body">
+        <h3 class="card-title">Estatus en el SAT</h3>
+        <div class="progress progress-separated mb-3" id="viBarra"></div>
+        <div class="d-grid gap-2 small" id="viLeyenda"></div>
+        <h3 class="card-title mt-4">Por tipo de comprobante</h3>
+        <div class="d-grid gap-2 small" id="viTipos"></div>
+      </div></div></div>
+
+      <div class="col-12"><div class="card">
+        <div class="card-header"><div class="d-flex flex-wrap gap-2 align-items-center w-100" id="viChips"></div></div>
+        <div class="table-responsive"><table class="table card-table table-vcenter table-hover">
+          <thead><tr><th>Fecha</th><th>Folio</th><th>Tipo</th><th id="viContra">Cliente o proveedor</th><th class="num">Subtotal</th><th class="num">IVA</th><th class="num">Total</th><th>Moneda</th><th>Estado SAT</th></tr></thead>
+          <tbody id="viFilas"></tbody>
+        </table></div>
+        <div class="card-footer d-flex align-items-center">
+          <span id="viCuenta" class="text-secondary small"></span><button class="btn btn-sm ms-auto" id="viMas" hidden>Mostrar más</button></div>
+      </div></div>
+    </div>
+  </div></div>
+</div>
+
+<!-- ============ REPORTES ============ -->
+<div class="vista" id="v-reportes">
+  <div class="page-header d-print-none"><div class="container-xl"><div class="row g-2 align-items-center">
+    <div class="col"><div class="page-pretitle">Cierre mensual</div><h2 class="page-title">Reportes Excel</h2><div class="text-secondary mt-1">Genera el Excel con la estructura que necesites y guarda tus plantillas.</div></div>
+  </div></div></div>
+  <div class="page-body"><div class="container-xl">
+    <div class="card mb-3">
+      <div class="card-header"><h3 class="card-title">Generar reporte</h3></div>
+      <div class="card-body">
+        <div class="row g-3">
+          <div class="col-md-4"><label class="form-label" for="repRfc">Contribuyente</label><select class="form-select" id="repRfc"></select></div>
+          <div class="col-md-4"><label class="form-label" for="repPlantilla">Plantilla</label><select class="form-select" id="repPlantilla"></select></div>
+          <div class="col-sm-6 col-md-2"><label class="form-label" for="repDesde">Desde</label><input type="date" class="form-control" id="repDesde"></div>
+          <div class="col-sm-6 col-md-2"><label class="form-label" for="repHasta">Hasta</label><input type="date" class="form-control" id="repHasta"></div>
+        </div>
+        <div class="row g-3 align-items-end mt-1">
+          <div class="col-auto"><div class="form-label">Origen</div>
+            <div class="form-selectgroup">
+              <label class="form-selectgroup-item"><input type="checkbox" class="form-selectgroup-input" id="repEm" checked><span class="form-selectgroup-label">Emitidos</span></label>
+              <label class="form-selectgroup-item"><input type="checkbox" class="form-selectgroup-input" id="repRe" checked><span class="form-selectgroup-label">Recibidos</span></label>
+            </div></div>
+          <div class="col-auto"><div class="form-label">Tipos de comprobante</div>
+            <div class="form-selectgroup form-selectgroup-pills">
+              <label class="form-selectgroup-item"><input type="checkbox" class="form-selectgroup-input" id="rtI"><span class="form-selectgroup-label">Ingreso</span></label>
+              <label class="form-selectgroup-item"><input type="checkbox" class="form-selectgroup-input" id="rtE"><span class="form-selectgroup-label">Egreso</span></label>
+              <label class="form-selectgroup-item"><input type="checkbox" class="form-selectgroup-input" id="rtP"><span class="form-selectgroup-label">Pago</span></label>
+              <label class="form-selectgroup-item"><input type="checkbox" class="form-selectgroup-input" id="rtN"><span class="form-selectgroup-label">Nómina</span></label>
+              <label class="form-selectgroup-item"><input type="checkbox" class="form-selectgroup-input" id="rtT"><span class="form-selectgroup-label">Traslado</span></label>
+            </div></div>
+          <div class="col-auto ms-auto"><button class="btn btn-primary btn-lg" id="btnReporte"><i data-ico="file-spreadsheet"></i>Generar Excel</button></div>
+        </div>
+        <div class="form-hint mt-3">Toma los XML del almacén con fecha de emisión dentro del periodo. El archivo queda en la carpeta Reportes del RFC y se abre solo.</div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header"><h3 class="card-title">Plantillas</h3></div>
+      <div class="card-body">
+        <div class="row g-3 align-items-end mb-3">
+          <div class="col-md-4"><label class="form-label" for="edSel">Editar plantilla</label><select class="form-select" id="edSel"></select></div>
+          <div class="col-md-4"><label class="form-label" for="edNombre">Nombre</label><input type="text" class="form-control" id="edNombre"></div>
+          <div class="col-sm-4 col-md-2"><label class="form-label" for="edFila">Encabezados en fila</label><input type="number" class="form-control" id="edFila" min="1" max="20"></div>
+          <div class="col-auto"><label class="form-check mb-2"><input class="form-check-input" type="checkbox" id="edNumerar"><span class="form-check-label">Numerar columnas en la fila 1</span></label></div>
+        </div>
+        <div class="form-label">Tipos que incluye esta plantilla</div>
+        <div class="form-selectgroup form-selectgroup-pills mb-4">
+          <label class="form-selectgroup-item"><input type="checkbox" class="form-selectgroup-input" id="etI"><span class="form-selectgroup-label">Ingreso</span></label>
+          <label class="form-selectgroup-item"><input type="checkbox" class="form-selectgroup-input" id="etE"><span class="form-selectgroup-label">Egreso</span></label>
+          <label class="form-selectgroup-item"><input type="checkbox" class="form-selectgroup-input" id="etP"><span class="form-selectgroup-label">Pago</span></label>
+          <label class="form-selectgroup-item"><input type="checkbox" class="form-selectgroup-input" id="etN"><span class="form-selectgroup-label">Nómina</span></label>
+          <label class="form-selectgroup-item"><input type="checkbox" class="form-selectgroup-input" id="etT"><span class="form-selectgroup-label">Traslado</span></label>
+        </div>
+        <div class="col-ed subheader mb-2"><span class="n">#</span><span>Dato del CFDI</span><span>Título de la columna</span><span style="width:118px"></span></div>
+        <div class="cols" id="edCols"></div>
+        <div class="form-hint mt-3">"Guardar como nueva" crea otra plantilla con el nombre que escribas, por ejemplo una por proyecto. "(columna en blanco)" deja una columna vacía para capturar a mano.</div>
+      </div>
+      <div class="card-footer"><div class="btn-list">
+        <button class="btn" id="edAgregar"><i data-ico="plus"></i>Agregar columna</button>
+        <button class="btn btn-primary" id="edGuardar"><i data-ico="device-floppy"></i>Guardar plantilla</button>
+        <button class="btn" id="edCopia"><i data-ico="copy"></i>Guardar como nueva</button>
+        <button class="btn btn-outline-danger ms-auto" id="edBorrar"><i data-ico="trash"></i>Eliminar plantilla</button>
+      </div></div>
+    </div>
+  </div></div>
+</div>
+
+<!-- ============ ALMACÉN ============ -->
+<div class="vista" id="v-almacen">
+  <div class="page-header d-print-none"><div class="container-xl"><div class="row g-2 align-items-center">
+    <div class="col"><div class="page-pretitle">Archivos</div><h2 class="page-title">Almacén</h2><div class="text-secondary mt-1">Cuántos XML hay guardados por contribuyente y mes de emisión.</div></div>
+    <div class="col-auto ms-auto"><div class="btn-list"><button class="btn" id="btnCarpeta"><i data-ico="folder-open"></i>Abrir carpeta</button><button class="btn" id="btnAlmacen"><i data-ico="refresh"></i>Actualizar</button></div></div>
+  </div></div></div>
+  <div class="page-body"><div class="container-xl">
+    <div class="card mb-3"><div class="card-body">
+      <label class="form-label" for="carpeta">Carpeta donde se guardan los XML</label>
+      <div class="input-group"><input type="text" class="form-control" id="carpeta"><button class="btn" id="btnGuardarCarpeta">Cambiar carpeta</button></div>
+    </div></div>
+    <div class="row row-cards" id="almacen"></div>
+  </div></div>
+</div>
+
+<!-- ============ BITÁCORA ============ -->
+<div class="vista" id="v-bitacora">
+  <div class="page-header d-print-none"><div class="container-xl"><div class="row g-2 align-items-center">
+    <div class="col"><div class="page-pretitle">Registro</div><h2 class="page-title">Bitácora</h2><div class="text-secondary mt-1">Todo lo que ha hecho la app. También se guarda en datos\bitacora.log.</div></div>
+  </div></div></div>
+  <div class="page-body"><div class="container-xl">
+    <div class="card"><pre class="log" id="log"></pre></div>
+  </div></div>
+</div>
+
+  </div>
+</div>
+
+<dialog id="dlg" class="dlg">
+  <div class="card border-0 shadow-none">
+    <div class="card-header"><div><h3 class="card-title">Entrar al SAT</h3><div class="text-secondary small">RFC <span class="rfc" id="capRfc"></span></div></div></div>
+    <div class="card-body">
+      <div class="mb-3" id="capPassLbl"><label class="form-label" for="capPass">Contraseña del SAT</label><input type="password" class="form-control" id="capPass" autocomplete="off"></div>
+      <div class="d-flex align-items-center gap-2 mb-3"><img id="capImg" alt="Captcha del SAT"><button class="btn btn-sm" id="capOtra" type="button"><i data-ico="refresh"></i>Otra imagen</button></div>
+      <div class="mb-3"><label class="form-label" for="capTxt">Texto de la imagen</label><input type="text" class="form-control text-uppercase" id="capTxt" autocomplete="off"></div>
+      <label class="form-check"><input class="form-check-input" type="checkbox" id="capRec"><span class="form-check-label">Recordar contraseña en esta PC</span></label>
+      <p id="capMsg" class="small text-secondary mb-0" role="status"></p>
+    </div>
+    <div class="card-footer d-flex justify-content-end gap-2">
+      <button class="btn" id="capCancelar" type="button">Cancelar</button>
+      <button class="btn btn-primary" id="capEntrar" type="button">Entrar</button>
+    </div>
+  </div>
+</dialog>
+<div id="aviso" role="status"></div>
+
+<script src="/ui/tabler.min.js" defer></script>
+<script>
+const TOKEN = "__TOKEN__", CATALOGO = "__CATALOGO__";
+const $ = id => document.getElementById(id);
+let S = null, marcados = null, carpetaEditada = false, plantillaActual = null, capNombre = "";
+
+/* ---------- íconos (Tabler Icons, MIT) ---------- */
+const ICONOS = {
+  "home": ["M5 12l-2 0l9 -9l9 9l-2 0", "M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-7", "M9 21v-6a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v6"],
+  "users": ["M5 7a4 4 0 1 0 8 0a4 4 0 1 0 -8 0", "M3 21v-2a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4v2", "M16 3.13a4 4 0 0 1 0 7.75", "M21 21v-2a4 4 0 0 0 -3 -3.85"],
+  "cloud-download": ["M19 18a3.5 3.5 0 0 0 0 -7h-1a5 4.5 0 0 0 -11 -2a4.6 4.4 0 0 0 -2.1 8.4", "M12 13l0 9", "M9 19l3 3l3 -3"],
+  "file-invoice": ["M14 3v4a1 1 0 0 0 1 1h4", "M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2", "M9 7l1 0", "M9 13l6 0", "M13 17l2 0"],
+  "file-spreadsheet": ["M14 3v4a1 1 0 0 0 1 1h4", "M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2", "M8 11h8v7h-8l0 -7", "M8 15h8", "M11 11v7"],
+  "folders": ["M9 3h3l2 2h5a2 2 0 0 1 2 2v7a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-9a2 2 0 0 1 2 -2", "M17 16v2a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-9a2 2 0 0 1 2 -2h2"],
+  "notebook": ["M6 4h11a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-11a1 1 0 0 1 -1 -1v-14a1 1 0 0 1 1 -1m3 0v18", "M13 8l2 0", "M13 12l2 0"],
+  "refresh": ["M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4", "M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4"],
+  "folder-open": ["M5 19l2.757 -7.351a1 1 0 0 1 .936 -.649h12.307a1 1 0 0 1 .986 1.164l-.996 5.211a2 2 0 0 1 -1.964 1.625h-14.026a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2h4l3 3h7a2 2 0 0 1 2 2v2"],
+  "trash": ["M4 7l16 0", "M10 11l0 6", "M14 11l0 6", "M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12", "M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3"],
+  "pencil": ["M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4", "M13.5 6.5l4 4"],
+  "plus": ["M12 5l0 14", "M5 12l14 0"],
+  "arrow-up": ["M12 5l0 14", "M18 11l-6 -6", "M6 11l6 -6"],
+  "arrow-down": ["M12 5l0 14", "M18 13l-6 6", "M6 13l6 6"],
+  "x": ["M18 6l-12 12", "M6 6l12 12"],
+  "search": ["M3 10a7 7 0 1 0 14 0a7 7 0 1 0 -14 0", "M21 21l-6 -6"],
+  "key": ["M16.555 3.843l3.602 3.602a2.877 2.877 0 0 1 0 4.069l-2.643 2.643a2.877 2.877 0 0 1 -4.069 0l-.301 -.301l-6.558 6.558a2 2 0 0 1 -1.239 .578l-.175 .008h-1.172a1 1 0 0 1 -.993 -.883l-.007 -.117v-1.172a2 2 0 0 1 .467 -1.284l.119 -.13l.414 -.414h2v-2h2v-2l2.144 -2.144l-.301 -.301a2.877 2.877 0 0 1 0 -4.069l2.643 -2.643a2.877 2.877 0 0 1 4.069 0", "M15 9h.01"],
+  "lock": ["M5 13a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-6", "M11 16a1 1 0 1 0 2 0a1 1 0 0 0 -2 0", "M8 11v-4a4 4 0 1 1 8 0v4"],
+  "user-plus": ["M8 7a4 4 0 1 0 8 0a4 4 0 0 0 -8 0", "M16 19h6", "M19 16v6", "M6 21v-2a4 4 0 0 1 4 -4h4"],
+  "calendar": ["M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12", "M16 3v4", "M8 3v4", "M4 11h16"],
+  "clock": ["M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0", "M12 7v5l3 3"],
+  "receipt": ["M5 21v-16a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v16l-3 -2l-2 2l-2 -2l-2 2l-2 -2l-3 2m4 -14h6m-6 4h6m-2 4h2"],
+  "arrows-exchange": ["M7 10h14l-4 -4", "M17 14h-14l4 4"],
+  "device-floppy": ["M6 4h10l4 4v10a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12a2 2 0 0 1 2 -2", "M10 14a2 2 0 1 0 4 0a2 2 0 1 0 -4 0", "M14 4l0 4l-6 0l0 -4"],
+  "copy": ["M7 9.667a2.667 2.667 0 0 1 2.667 -2.667h8.666a2.667 2.667 0 0 1 2.667 2.667v8.666a2.667 2.667 0 0 1 -2.667 2.667h-8.666a2.667 2.667 0 0 1 -2.667 -2.667l0 -8.666", "M4.012 16.737a2.005 2.005 0 0 1 -1.012 -1.737v-10c0 -1.1 .9 -2 2 -2h10c.75 0 1.158 .385 1.5 1"],
+  "server": ["M3 7a3 3 0 0 1 3 -3h12a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3h-12a3 3 0 0 1 -3 -3v-2", "M3 15a3 3 0 0 1 3 -3h12a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3h-12a3 3 0 0 1 -3 -3l0 -2", "M7 8l0 .01", "M7 16l0 .01"],
+  "moon": ["M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454l0 .008"],
+  "sun": ["M8 12a4 4 0 1 0 8 0a4 4 0 1 0 -8 0", "M3 12h1m8 -9v1m8 8h1m-9 8v1m-6.4 -15.4l.7 .7m12.1 -.7l-.7 .7m0 11.4l.7 .7m-12.1 -.7l-.7 .7"]
+};
+function ico(nombre, extra) {
+  const s = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  for (const [k, v] of Object.entries({viewBox: "0 0 24 24", width: "20", height: "20", fill: "none", stroke: "currentColor", "stroke-width": "2", "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true", class: "icon" + (extra ? " " + extra : "")})) s.setAttribute(k, v);
+  for (const d of ICONOS[nombre] || []) { const p = document.createElementNS("http://www.w3.org/2000/svg", "path"); p.setAttribute("d", d); s.append(p); }
+  return s;
+}
+document.querySelectorAll("[data-ico]").forEach(n => n.replaceWith(ico(n.dataset.ico)));
+
+function aviso(texto, mal) {
+  const a = $("aviso"); a.textContent = texto; a.className = mal ? "mal" : ""; a.style.display = "block";
+  clearTimeout(aviso.t); aviso.t = setTimeout(() => a.style.display = "none", mal ? 10000 : 4000);
+}
+async function api(ruta, datos) {
+  const r = await fetch(ruta, { method: datos ? "POST" : "GET",
+    headers: { "X-Token": TOKEN, "Content-Type": "application/json" }, body: datos ? JSON.stringify(datos) : undefined });
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error || "Error");
+  return datos ? j.datos : j;
+}
+async function hacer(ruta, datos, exito) {
+  try { const r = await api(ruta, datos); if (exito) aviso(typeof exito === "function" ? exito(r) : exito); await refrescar(true); return r === undefined || r === null ? true : r; }
+  catch (e) { aviso(e.message, true); return null; }
+}
+function el(tag, attrs, ...hijos) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (k === "onclick") n.onclick = v; else if (k === "class") n.className = v; else n.setAttribute(k, v);
+  }
+  for (const h of hijos) n.append(h);
+  return n;
+}
+const boton = (txt, fn, cls, icono) => el("button", {type: "button", class: "btn btn-sm" + (cls === "p" ? " btn-primary" : cls ? " " + cls : ""), onclick: fn}, ...(icono ? [ico(icono)] : []), txt);
+const botonIcono = (icono, fn, etiqueta, cls) => el("button", {type: "button", class: "btn btn-sm btn-icon" + (cls ? " " + cls : ""), onclick: fn, title: etiqueta, "aria-label": etiqueta}, ico(icono));
+const COLORES = ["bg-green-lt", "bg-blue-lt", "bg-purple-lt", "bg-orange-lt", "bg-teal-lt", "bg-pink-lt", "bg-azure-lt", "bg-indigo-lt"];
+function iniciales(r) {
+  const p = (r.nombre || "").replace(/[^A-Za-zÁÉÍÓÚÑáéíóúñ ]/g, " ").split(/\s+/).filter(x => x.length > 2);
+  return ((p[0] || r.rfc)[0] + ((p[1] || r.rfc.slice(1))[0] || "")).toUpperCase();
+}
+const quien = r => el("td", {}, el("div", {class: "d-flex align-items-center"},
+  el("span", {class: "avatar avatar-sm me-2 " + COLORES[[...r.rfc].reduce((a, c) => a + c.charCodeAt(0), 0) % COLORES.length]}, iniciales(r)),
+  el("div", {class: "text-truncate"}, el("div", {class: "rfc"}, r.rfc), el("div", {class: "text-secondary small text-truncate"}, r.nombre || "Sin nombre"))));
+const acceso = r => el("span", {class: "d-inline-flex align-items-center gap-1 text-secondary"}, ico(r.modo === "ciec" ? "lock" : "key"), r.modo === "ciec" ? "RFC y contraseña" : "e.firma");
+const PILL = {"p-ok": "bg-green-lt", "p-mal": "bg-red-lt", "p-espera": "bg-yellow-lt", "p-gris": "bg-secondary-lt", "p-azul": "bg-blue-lt"};
+const pastilla = (txt, cls) => el("span", {class: "badge " + (PILL[cls] || "bg-secondary-lt")}, txt);
+const vacio = (cols, txt) => el("tr", {}, el("td", {colspan: cols, class: "text-center text-secondary py-4"}, txt));
+const dinero = n => n.toLocaleString("es-MX", {style: "currency", currency: "MXN"});
+const numero = n => n.toLocaleString("es-MX", {minimumFractionDigits: 2, maximumFractionDigits: 2});
+function archivoB64(input) {
+  return new Promise((ok, mal) => {
+    const f = input.files[0]; if (!f) return mal(new Error("Falta elegir el archivo " + input.accept));
+    const r = new FileReader();
+    r.onload = () => ok(r.result.split(",")[1]); r.onerror = () => mal(new Error("No se pudo leer el archivo"));
+    r.readAsDataURL(f);
+  });
+}
+function llenarSelect(sel, opciones, valor) {
+  const previo = valor !== undefined ? valor : sel.value, firma = JSON.stringify(opciones);
+  if (sel.dataset.firma !== firma) { sel.replaceChildren(...opciones.map(([v, t]) => el("option", {value: v}, t))); sel.dataset.firma = firma; }
+  if (opciones.some(o => o[0] === previo)) sel.value = previo;
+}
+
+/* ---------- saludo y encabezados ---------- */
+const USUARIO = "Ulises Zuriel";
+function saludo() { const h = new Date().getHours(); return h < 12 ? "Buenos días" : h < 19 ? "Buenas tardes" : "Buenas noches"; }
+function pintarSaludo() {
+  let f = new Date().toLocaleDateString("es-MX", {weekday: "long", day: "numeric", month: "long", year: "numeric"});
+  f = f.charAt(0).toUpperCase() + f.slice(1);
+  $("heroSaludo").textContent = saludo() + ", " + USUARIO; $("heroFecha").textContent = f; $("topFecha").textContent = f;
+  $("topNombre").textContent = USUARIO; $("topSaludo").textContent = saludo();
+  $("topAvatar").textContent = USUARIO.split(" ").map(p => p[0]).join("").slice(0, 2).toUpperCase();
+}
+pintarSaludo(); setInterval(pintarSaludo, 60000);
+const resumen = { xml: null };
+function pintarResumen() {
+  if (!S) return;
+  const n = S.rfcs.length, activas = S.jobs.filter(j => ["pendiente", "solicitada", "bajando"].includes(j.estado)).length;
+  const partes = [n === 1 ? "1 contribuyente" : n + " contribuyentes"];
+  if (resumen.xml !== null) partes.push(resumen.xml.toLocaleString("es-MX") + " XML en el almacén");
+  let txt = "Tienes " + (partes.length > 1 ? partes.slice(0, -1).join(", ") + " y " + partes.at(-1) : partes[0]) + ". ";
+  txt += activas ? (activas === 1 ? "Hay 1 descarga en proceso." : "Hay " + activas + " descargas en proceso.") : "No hay descargas pendientes.";
+  $("heroResumen").textContent = txt;
+}
+const ICONO_VISTA = {clientes: "users", descarga: "cloud-download", visor: "file-invoice", reportes: "file-spreadsheet", almacen: "folders", bitacora: "notebook"};
+for (const [v, nombre] of Object.entries(ICONO_VISTA)) {
+  const col = document.querySelector("#v-" + v + " .page-header .col"); if (!col) continue;
+  const cont = el("div", {}); cont.append(...col.childNodes);
+  col.classList.add("d-flex", "align-items-center", "gap-3");
+  col.append(el("span", {class: "avatar icono-vista bg-primary-lt text-primary"}, ico(nombre)), cont);
+}
+
+/* ---------- tema claro / oscuro ---------- */
+function pintarTema() {
+  const oscuro = document.documentElement.getAttribute("data-bs-theme") === "dark", b = $("btnTema");
+  b.replaceChildren(ico(oscuro ? "sun" : "moon"), el("span", {}, oscuro ? "Modo claro" : "Modo oscuro"));
+}
+$("btnTema").onclick = () => {
+  const oscuro = document.documentElement.getAttribute("data-bs-theme") !== "dark";
+  document.documentElement.setAttribute("data-bs-theme", oscuro ? "dark" : "light");
+  try { localStorage.setItem("tema", oscuro ? "dark" : "light"); } catch (e) {}
+  pintarTema();
+};
+pintarTema();
+
+/* ---------- navegación ---------- */
+function ir(v) {
+  document.querySelectorAll(".navbar-nav [data-v]").forEach(a => a.closest(".nav-item").classList.toggle("active", a.dataset.v === v));
+  document.querySelectorAll(".vista").forEach(d => d.classList.toggle("activa", d.id === "v-" + v));
+  $("menu").classList.remove("show");
+  if (v === "almacen" || v === "inicio") cargarAlmacen();
+  if (v === "visor" && !visor.cargado) cargarVisor();
+  history.replaceState(null, "", "#" + v);
+  window.scrollTo(0, 0);
+}
+document.querySelectorAll("a[data-v]").forEach(a => a.onclick = e => { e.preventDefault(); ir(a.dataset.v); });
+
+/* ---------- pintado ---------- */
+const ESTADOS = { pendiente:["En cola","p-gris"], solicitada:["Esperando al SAT","p-espera"], bajando:["Descargando","p-espera"],
+  descargada:["Descargada","p-ok"], sin_datos:["Sin comprobantes","p-gris"], error:["Error","p-mal"] };
+
+function estadoAcceso(r, conBoton) {
+  if (r.abierto) return pastilla(r.modo === "ciec" ? "Sesión abierta" : "Lista", "p-ok");
+  if (r.modo === "ciec") return conBoton ? boton("Entrar al SAT", () => abrirCaptcha(r.rfc, ""), "p", "lock") : pastilla("Sin sesión", "p-espera");
+  if (!conBoton) return pastilla("Falta contraseña", "p-espera");
+  const caja = el("div", {class: "input-group input-group-sm flex-nowrap", style: "max-width:260px"});
+  const p = el("input", {type: "password", class: "form-control", placeholder: "Contraseña e.firma"});
+  const abrir = () => hacer("/api/desbloquear", {rfc: r.rfc, password: p.value, recordar: false}, "e.firma abierta");
+  p.onkeydown = e => { if (e.key === "Enter") abrir(); };
+  caja.append(p, el("button", {type: "button", class: "btn", onclick: abrir}, "Abrir")); return caja;
+}
+function pintarClientes() {
+  const tb = $("rfcs"); tb.replaceChildren();
+  if (!S.rfcs.length) tb.append(vacio(5, "Aún no hay contribuyentes. Agrega el primero aquí abajo."));
+  for (const r of S.rfcs) {
+    const acc = el("td", {}, el("div", {class: "btn-list flex-nowrap justify-content-end"},
+      boton("Nombre", () => { const n = prompt("Nombre para " + r.rfc, r.nombre || ""); if (n !== null) hacer("/api/rfc/nombre", {rfc: r.rfc, nombre: n}); }, "", "pencil"),
+      boton("Carpeta", () => hacer("/api/abrir", {rfc: r.rfc}), "", "folder-open"),
+      botonIcono("trash", () => { if (confirm("¿Quitar " + r.rfc + " de la app? Los XML descargados no se borran.")) { marcados.delete(r.rfc); hacer("/api/rfc/eliminar", {rfc: r.rfc}, "Contribuyente quitado"); } }, "Quitar " + r.rfc, "btn-ghost-danger")));
+    tb.append(el("tr", {}, quien(r), el("td", {}, acceso(r)), el("td", {class: "text-secondary"}, r.vence || "—"), el("td", {}, estadoAcceso(r, true)), acc));
+  }
+  const ti = $("iniRfcs"); ti.replaceChildren();
+  if (!S.rfcs.length) ti.append(vacio(3, "Agrega tu primer contribuyente en Mis clientes."));
+  for (const r of S.rfcs) ti.append(el("tr", {}, quien(r), el("td", {}, acceso(r)), el("td", {class: "text-end"}, estadoAcceso(r, false))));
+}
+function pintarDescarga() {
+  const caja = $("chkRfcs"); caja.replaceChildren();
+  if (!S.rfcs.length) caja.append(el("span", {class: "text-secondary"}, "Primero agrega un contribuyente en Mis clientes."));
+  for (const r of S.rfcs) {
+    const chk = el("input", {type: "checkbox", class: "form-selectgroup-input"}); chk.checked = marcados.has(r.rfc);
+    chk.onchange = () => chk.checked ? marcados.add(r.rfc) : marcados.delete(r.rfc);
+    caja.append(el("label", {class: "form-selectgroup-item"}, chk, el("span", {class: "form-selectgroup-label d-flex align-items-center gap-2"},
+      el("span", {class: "rfc"}, r.rfc), r.nombre ? el("span", {class: "text-secondary"}, r.nombre) : "",
+      r.abierto ? "" : pastilla("sin abrir", "p-espera"))));
+  }
+  const tj = $("jobs"); tj.replaceChildren();
+  if (!S.jobs.length) tj.append(vacio(7, "Todavía no has pedido nada al SAT."));
+  for (const j of S.jobs) {
+    const [txt, cls] = ESTADOS[j.estado] || [j.estado, "p-gris"];
+    const acc = el("td", {}, el("div", {class: "btn-list flex-nowrap justify-content-end"}));
+    if (j.estado === "error") acc.firstChild.append(boton("Reintentar", () => hacer("/api/job/reintentar", {id: j.id}), "", "refresh"));
+    if (j.estado !== "descargada" && j.estado !== "bajando") acc.firstChild.append(botonIcono("x", () => hacer("/api/job/cancelar", {id: j.id}), "Quitar solicitud", "btn-ghost-secondary"));
+    const est = el("td", {}, j.estado === "bajando" || j.estado === "solicitada"
+      ? el("span", {class: "d-inline-flex align-items-center gap-2"}, el("span", {class: "status-dot status-dot-animated status-yellow"}), pastilla(txt, cls)) : pastilla(txt, cls));
+    tj.append(el("tr", {}, el("td", {class: "rfc"}, j.rfc),
+      el("td", {}, (j.tipo === "emitidos" ? "Emitidos" : "Recibidos") + (j.formato === "Metadata" ? " (listado)" : "")),
+      el("td", {class: "text-nowrap text-secondary"}, j.desde + " a " + j.hasta), est,
+      el("td", {class: "num"}, j.num_cfdis == null ? "" : String(j.num_cfdis)), el("td", {class: "small", style: "max-width:420px"}, j.mensaje || ""), acc));
+  }
+}
+function pintarReportes() {
+  const rf = S.rfcs.map(r => [r.rfc, r.rfc + (r.nombre ? "  " + r.nombre : "")]);
+  llenarSelect($("repRfc"), rf); llenarSelect($("viRfc"), rf);
+  const ops = S.plantillas.map(p => [p.nombre, p.nombre]);
+  llenarSelect($("repPlantilla"), ops); llenarSelect($("edSel"), ops);
+  if (!plantillaActual && S.plantillas.length) { cargarPlantilla(S.plantillas[0].nombre); tiposDePlantilla(); }
+}
+function pintar() {
+  if (marcados === null) marcados = new Set(S.rfcs.map(r => r.rfc));
+  const activas = S.jobs.filter(j => ["pendiente", "solicitada", "bajando"].includes(j.estado)).length;
+  const errores = S.jobs.filter(j => j.estado === "error").length, abiertos = S.rfcs.filter(r => r.abierto).length;
+  $("tRfc").textContent = S.rfcs.length; $("tListos").textContent = abiertos + " con acceso abierto";
+  $("tActivas").textContent = activas; $("tErrores").textContent = errores ? errores + " con error" : "sin errores";
+  $("tErrores").className = "small " + (errores ? "text-danger fw-bold" : "text-secondary");
+  $("nActivas").hidden = !activas; $("nActivas").textContent = activas;
+  pintarClientes(); pintarDescarga(); pintarReportes(); pintarResumen();
+  for (const [id, n] of [["log", 120]]) {
+    const lg = $(id), abajo = lg.scrollTop + lg.clientHeight >= lg.scrollHeight - 8;
+    lg.textContent = S.log.slice(-n).join("\n") || "Sin movimientos todavía."; if (abajo) lg.scrollTop = lg.scrollHeight;
+  }
+  if (!carpetaEditada && document.activeElement !== $("carpeta")) $("carpeta").value = S.carpeta;
+  $("recordar").disabled = $("capRec").disabled = !S.llavero;
+  $("pieDot").className = "status-dot status-dot-animated status-green"; $("pieTxt").textContent = "Funcionando en esta computadora";
+}
+async function refrescar(forzar) {
+  const a = document.activeElement;
+  if (!forzar && a && a.closest && a.closest("#rfcs") && a.tagName === "INPUT") return;
+  try { S = await api("/api/estado"); pintar(); }
+  catch (e) { $("pieDot").className = "status-dot status-red"; $("pieTxt").textContent = "Sin conexión: abre Iniciar.bat y recarga"; }
+}
+async function cargarAlmacen() {
+  try {
+    const datos = await api("/api/almacen"), caja = $("almacen"); let total = 0, ultimo = "", ultimoN = 0; const meses = new Set(); caja.replaceChildren();
+    for (const r of datos) {
+      const cuerpo = el("tbody", {}); let e = 0, c = 0;
+      for (const m of r.meses) { e += m.Emitidos; c += m.Recibidos; meses.add(m.mes);
+        if (m.mes > ultimo) { ultimo = m.mes; ultimoN = 0; } if (m.mes === ultimo) ultimoN += m.Emitidos + m.Recibidos;
+        cuerpo.append(el("tr", {}, el("td", {}, MESES[+m.mes.slice(5) - 1] + " " + m.mes.slice(0, 4)), el("td", {class: "num"}, m.Emitidos.toLocaleString("es-MX")), el("td", {class: "num"}, m.Recibidos.toLocaleString("es-MX")), el("td", {class: "num fw-bold"}, (m.Emitidos + m.Recibidos).toLocaleString("es-MX")))); }
+      total += e + c;
+      const tarjeta = el("div", {class: "card"}, el("div", {class: "card-header"},
+        el("div", {class: "d-flex align-items-center"}, el("span", {class: "avatar me-2 " + COLORES[[...r.rfc].reduce((a, ch) => a + ch.charCodeAt(0), 0) % COLORES.length]}, iniciales(r)),
+          el("div", {}, el("div", {class: "rfc"}, r.rfc), el("div", {class: "text-secondary small"}, r.nombre || "Sin nombre"))),
+        el("div", {class: "card-actions d-flex align-items-center gap-2"}, el("span", {class: "badge bg-primary-lt"}, (e + c).toLocaleString("es-MX") + " XML"), boton("Abrir carpeta", () => hacer("/api/abrir", {rfc: r.rfc}), "", "folder-open"))));
+      if (r.meses.length) tarjeta.append(el("div", {class: "table-responsive"}, el("table", {class: "table card-table table-vcenter"}, el("thead", {}, el("tr", {}, el("th", {}, "Mes de emisión"), el("th", {class: "num"}, "Emitidos"), el("th", {class: "num"}, "Recibidos"), el("th", {class: "num"}, "Total"))), cuerpo)));
+      else tarjeta.append(el("div", {class: "card-body text-secondary"}, "Sin XML todavía. Pídelos en Descargar CFDI."));
+      caja.append(el("div", {class: "col-lg-6"}, tarjeta));
+    }
+    if (!datos.length) caja.append(el("div", {class: "col-12"}, el("div", {class: "card card-body text-secondary"}, "Aún no hay contribuyentes.")));
+    resumen.xml = total; pintarResumen();
+    $("tXml").textContent = total.toLocaleString("es-MX"); $("tMeses").textContent = meses.size ? "en " + meses.size + (meses.size === 1 ? " mes" : " meses") : "aún no descargas nada";
+    $("tUltimo").textContent = ultimo ? MESES[+ultimo.slice(5) - 1] + " " + ultimo.slice(0, 4) : "–"; $("tUltimoN").textContent = ultimo ? ultimoN.toLocaleString("es-MX") + " XML" : " ";
+  } catch (e) {}
+}
+
+/* ---------- comprobantes ---------- */
+const visor = { filas: [], cargado: false, origen: "", tipos: new Set(["I", "E"]), estado: "", texto: "", tope: 200 };
+const TIPO_NOMBRE = {I: ["Ingreso", "p-ok"], E: ["Egreso", "p-mal"], P: ["Pago", "p-azul"], N: ["Nómina", "p-espera"], T: ["Traslado", "p-gris"]};
+async function cargarVisor() {
+  if (!$("viRfc").value) { $("viFilas").replaceChildren(vacio(9, "Agrega un contribuyente y descarga sus XML para verlos aquí.")); return; }
+  $("viVer").disabled = true;
+  try { const d = await api("/api/cfdis", {rfc: $("viRfc").value, desde: $("viDesde").value, hasta: $("viHasta").value});
+    visor.filas = d.filas; visor.meses = d.meses; visor.cargado = true; visor.tope = 200; pintarGrafica(); pintarVisor(); }
+  catch (e) { aviso(e.message, true); }
+  $("viVer").disabled = false;
+}
+const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+function pintarGrafica() {
+  const g = $("viGraf"), m = visor.meses || []; g.replaceChildren(); $("viGrafPanel").hidden = !m.length;
+  const tope = Math.max(1, ...m.map(x => Math.max(x.emitido, x.recibido, 0)));
+  for (const x of m) {
+    const [a, mm] = x.mes.split("-"), ultimo = new Date(+a, +mm, 0).getDate();
+    const b = el("button", {class: "mes" + ($("viDesde").value.slice(0, 7) === x.mes && $("viHasta").value.slice(0, 7) === x.mes ? " sel" : ""), type: "button",
+      "aria-label": MESES[+mm - 1] + " " + a + ": emitido " + dinero(x.emitido) + ", recibido " + dinero(x.recibido)},
+      el("span", {class: "par"}, el("i", {style: "height:" + Math.max(0, 100 * x.emitido / tope) + "%; background:var(--tblr-primary)"}), el("i", {style: "height:" + Math.max(0, 100 * x.recibido / tope) + "%; background:var(--tblr-blue)"})),
+      el("em", {}, MESES[+mm - 1] + " " + a.slice(2)),
+      el("span", {class: "tip"}, el("b", {}, MESES[+mm - 1] + " " + a), el("br", {}), "Emitido " + dinero(x.emitido), el("br", {}), "Recibido " + dinero(x.recibido)));
+    b.onclick = () => { $("viDesde").value = x.mes + "-01"; $("viHasta").value = x.mes + "-" + String(ultimo).padStart(2, "0"); cargarVisor(); };
+    g.append(b);
+  }
+}
+function chipsVisor() {
+  const c = $("viChips"); c.replaceChildren();
+  const chip = (txt, on, fn) => { const b = el("button", {class: "btn btn-sm btn-pill" + (on ? " btn-primary" : ""), type: "button", "aria-pressed": String(on)}, txt); b.onclick = () => { fn(); visor.tope = 200; pintarVisor(); }; return b; };
+  for (const [v, t] of [["", "Todos"], ["Emitido", "Emitidos"], ["Recibido", "Recibidos"]]) c.append(chip(t, visor.origen === v, () => visor.origen = v));
+  c.append(el("span", {class: "vr mx-1"}));
+  for (const [k, [t]] of Object.entries(TIPO_NOMBRE)) c.append(chip(t, visor.tipos.has(k), () => visor.tipos.has(k) ? visor.tipos.delete(k) : visor.tipos.add(k)));
+  c.append(el("span", {class: "vr mx-1"}));
+  for (const [v, t] of [["", "Cualquier estado"], ["Vigente", "Vigentes"], ["Cancelado", "Cancelados"]]) c.append(chip(t, visor.estado === v, () => visor.estado = v));
+  const b = el("input", {type: "search", class: "form-control form-control-sm", placeholder: "Buscar RFC, nombre, folio o UUID", "aria-label": "Buscar"});
+  b.value = visor.texto; b.oninput = () => { visor.texto = b.value; visor.tope = 200; pintarVisor(true); };
+  c.append(el("div", {class: "input-icon ms-auto flex-grow-1", style: "min-width:220px; max-width:320px"}, el("span", {class: "input-icon-addon"}, ico("search")), b));
+}
+function pintarVisor(sinChips) {
+  if (!sinChips) chipsVisor();
+  const t = visor.texto.trim().toLowerCase();
+  const f = visor.filas.filter(r => (!visor.origen || r.origen === visor.origen) && visor.tipos.has(r.tipo) && (!visor.estado || r.estado === visor.estado)
+    && (!t || (r.rfc + " " + r.nombre + " " + r.folio + " " + r.uuid).toLowerCase().includes(t)));
+  let emi = 0, rec = 0, ivaE = 0, ivaR = 0, nE = 0, nR = 0, ncE = 0, ncR = 0, vig = 0, can = 0, sin = 0;
+  for (const r of f) {
+    if (r.estado === "Cancelado") { can++; continue; } r.estado === "Vigente" ? vig++ : sin++;
+    if (r.tipo !== "I" && r.tipo !== "E") continue;
+    const s = r.tipo === "E" ? -1 : 1;
+    if (r.origen === "Emitido") { emi += s * r.total * r.tc; ivaE += s * r.iva * r.tc; nE++; if (s < 0) ncE++; }
+    else { rec += s * r.total * r.tc; ivaR += s * r.iva * r.tc; nR++; if (s < 0) ncR++; }
+  }
+  const detalle = (n, nc) => n + (n === 1 ? " comprobante" : " comprobantes") + (nc ? ", " + nc + " de egreso restados" : "");
+  $("viEmi").textContent = dinero(emi); $("viEmiN").textContent = detalle(nE, ncE);
+  $("viRec").textContent = dinero(rec); $("viRecN").textContent = detalle(nR, ncR);
+  $("viIvaE").textContent = dinero(ivaE); $("viIvaR").textContent = dinero(ivaR); $("viDif").textContent = "diferencia " + dinero(ivaE - ivaR) + " (referencia)";
+  const tot = vig + can + sin || 1, barra = $("viBarra"), ley = $("viLeyenda"); barra.replaceChildren(); ley.replaceChildren();
+  for (const [n, color, txt] of [[vig, "var(--tblr-green)", "Vigentes"], [sin, "var(--tblr-gray-400)", "Sin estatus conocido"], [can, "var(--tblr-red)", "Cancelados (no suman)"]]) {
+    if (n) barra.append(el("div", {class: "progress-bar", role: "progressbar", style: "width:" + (100 * n / tot) + "%; background:" + color, "aria-label": txt}));
+    ley.append(el("div", {class: "d-flex align-items-center"}, el("span", {class: "legend me-2", style: "background:" + color}), el("span", {}, txt), el("span", {class: "ms-auto fw-bold tabnum"}, n.toLocaleString("es-MX"))));
+  }
+  const vt = $("viTipos"); vt.replaceChildren();
+  const enOrigen = visor.filas.filter(r => (!visor.origen || r.origen === visor.origen) && (!visor.estado || r.estado === visor.estado));
+  for (const [k, [tn, tc]] of Object.entries(TIPO_NOMBRE)) {
+    const n = enOrigen.filter(r => r.tipo === k).length; if (!n) continue;
+    vt.append(el("div", {class: "d-flex align-items-center"}, pastilla(tn, tc), el("span", {class: "ms-auto fw-bold tabnum"}, n.toLocaleString("es-MX"))));
+  }
+  if (!vt.childNodes.length) vt.append(el("span", {class: "text-secondary"}, "Sin comprobantes en el periodo."));
+  $("viContra").textContent = visor.origen === "Emitido" ? "Cliente" : visor.origen === "Recibido" ? "Proveedor" : "Cliente o proveedor";
+  const tb = $("viFilas"); tb.replaceChildren();
+  if (!f.length) tb.append(vacio(9, visor.filas.length ? "Ningún comprobante coincide con los filtros." : "No hay XML de este contribuyente en el periodo. Descárgalos en Descargar CFDI."));
+  for (const r of f.slice(0, visor.tope)) {
+    const [tn, tc] = TIPO_NOMBRE[r.tipo] || [r.tipo, "p-gris"];
+    tb.append(el("tr", {}, el("td", {class: "text-nowrap"}, r.fecha.slice(0, 10)), el("td", {}, r.folio || "—"),
+      el("td", {class: "text-nowrap"}, pastilla(tn, tc), visor.origen ? "" : el("div", {class: "text-secondary small"}, r.origen)),
+      el("td", {}, el("div", {}, r.nombre || "—"), el("div", {class: "text-secondary small"}, r.rfc)),
+      el("td", {class: "num"}, numero(r.subtotal)), el("td", {class: "num"}, numero(r.iva)), el("td", {class: "num fw-bold"}, numero(r.total)), el("td", {class: "text-secondary"}, r.moneda),
+      el("td", {}, r.estado ? pastilla(r.estado, r.estado === "Vigente" ? "p-ok" : "p-mal") : el("span", {class: "text-secondary"}, "—"))));
+  }
+  $("viCuenta").textContent = f.length ? "Mostrando " + Math.min(visor.tope, f.length).toLocaleString("es-MX") + " de " + f.length.toLocaleString("es-MX") : "";
+  $("viMas").hidden = f.length <= visor.tope;
+}
+$("viVer").onclick = cargarVisor; $("viRfc").onchange = cargarVisor;
+$("viMas").onclick = () => { visor.tope += 300; pintarVisor(true); };
+
+/* ---------- captcha ---------- */
+function capMsg(texto, mal) { $("capMsg").textContent = texto || ""; $("capMsg").className = "small mb-0 mt-2 " + (mal ? "text-danger fw-bold" : "text-secondary"); }
+async function pedirCaptcha(conservarMensaje) {
+  $("capImg").removeAttribute("src"); $("capTxt").value = "";
+  if (!conservarMensaje) capMsg("Pidiendo el captcha al SAT…");
+  try { const d = await api("/api/ciec/captcha", {rfc: $("capRfc").textContent});
+    $("capImg").src = d.imagen; $("capPassLbl").hidden = d.recordada && !$("capPass").value;
+    (d.recordada || $("capPass").value ? $("capTxt") : $("capPass")).focus();
+    if (!conservarMensaje) capMsg("");
+  } catch (e) { capMsg(e.message, true); }
+}
+function abrirCaptcha(rfc, nombre) {
+  rfc = (rfc || "").trim().toUpperCase();
+  if (!rfc) return aviso("Escribe el RFC.", true);
+  capNombre = nombre || ""; $("capRfc").textContent = rfc; $("capPass").value = ""; $("capRec").checked = false; $("capPassLbl").hidden = false;
+  capMsg(""); $("dlg").showModal(); pedirCaptcha();
+}
+$("capOtra").onclick = () => pedirCaptcha(); $("capCancelar").onclick = () => $("dlg").close();
+$("capTxt").onkeydown = e => { if (e.key === "Enter") $("capEntrar").click(); };
+$("capEntrar").onclick = async () => {
+  if (!$("capTxt").value.trim()) return capMsg("Escribe el texto de la imagen.", true);
+  $("capEntrar").disabled = true; $("capEntrar").textContent = "Entrando…";
+  capMsg("Conectando con el SAT… puede tardar hasta un minuto.");
+  try {
+    const d = await api("/api/ciec/entrar", {rfc: $("capRfc").textContent, password: $("capPass").value, captcha: $("capTxt").value, recordar: $("capRec").checked, nombre: capNombre});
+    marcados.add(d.rfc); $("dlg").close(); aviso("Sesión abierta para " + d.rfc); $("ciRfc").value = $("ciNombre").value = ""; refrescar(true);
+  } catch (e) { capMsg(e.message, true); $("capPassLbl").hidden = false; await pedirCaptcha(true); }
+  $("capEntrar").disabled = false; $("capEntrar").textContent = "Entrar";
+};
+
+/* ---------- altas ---------- */
+$("pEf").onclick = () => { $("pEf").classList.add("active"); $("pCi").classList.remove("active"); $("altaEf").hidden = false; $("altaCi").hidden = true; };
+$("pCi").onclick = () => { $("pCi").classList.add("active"); $("pEf").classList.remove("active"); $("altaCi").hidden = false; $("altaEf").hidden = true; };
+$("btnAltaCi").onclick = () => abrirCaptcha($("ciRfc").value, $("ciNombre").value);
+$("btnAlta").onclick = async () => {
+  try {
+    const cer = await archivoB64($("cer")), key = await archivoB64($("key"));
+    const d = await api("/api/rfc", {cer, key, password: $("pass").value, recordar: $("recordar").checked});
+    marcados.add(d.rfc); aviso("Agregado: " + d.rfc + " " + d.nombre);
+    $("cer").value = $("key").value = $("pass").value = ""; refrescar(true);
+  } catch (e) { aviso(e.message, true); }
+};
+
+/* ---------- descarga y almacén ---------- */
+$("btnDescargar").onclick = () => hacer("/api/descargar", { rfcs: [...marcados], desde: $("desde").value, hasta: $("hasta").value,
+  emitidos: $("emitidos").checked, recibidos: $("recibidos").checked, formato: $("formato").value }, d => d.creadas + (d.creadas === 1 ? " solicitud en cola" : " solicitudes en cola"));
+$("btnLimpiar").onclick = () => hacer("/api/job/limpiar", {});
+$("btnCarpeta").onclick = () => hacer("/api/abrir", {});
+$("btnAlmacen").onclick = cargarAlmacen;
+$("carpeta").oninput = () => carpetaEditada = true;
+$("btnGuardarCarpeta").onclick = async () => { await hacer("/api/carpeta", {carpeta: $("carpeta").value}, "Carpeta cambiada"); carpetaEditada = false; cargarAlmacen(); };
+
+/* ---------- reportes y plantillas ---------- */
+const TIPOS = ["I", "E", "P", "N", "T"];
+const leerTipos = pref => TIPOS.filter(t => $(pref + t).checked);
+const ponerTipos = (pref, lista) => TIPOS.forEach(t => $(pref + t).checked = (lista || TIPOS).includes(t));
+function tiposDePlantilla() { const p = S.plantillas.find(x => x.nombre === $("repPlantilla").value); if (p) ponerTipos("rt", p.tipos); }
+$("repPlantilla").onchange = tiposDePlantilla;
+$("btnReporte").onclick = () => hacer("/api/reporte", { rfc: $("repRfc").value, plantilla: $("repPlantilla").value, desde: $("repDesde").value, hasta: $("repHasta").value,
+  emitidos: $("repEm").checked, recibidos: $("repRe").checked, comprobantes: leerTipos("rt") }, d => "Excel generado con " + d.comprobantes + " comprobantes");
+function pintarColumnas() {
+  const caja = $("edCols"); caja.replaceChildren();
+  plantillaActual.columnas.forEach((c, i) => {
+    const sel = el("select", {class: "form-select form-select-sm", "aria-label": "Dato de la columna " + (i + 1)}, ...Object.entries(CATALOGO).map(([k, t]) => el("option", {value: k}, t)));
+    sel.value = c[0];
+    const tit = el("input", {type: "text", class: "form-control form-control-sm", value: c[1], "aria-label": "Título de la columna " + (i + 1)});
+    sel.onchange = () => { if (!tit.value || tit.value === CATALOGO[c[0]]) tit.value = c[1] = (sel.value === "Vacio" ? "" : CATALOGO[sel.value]); c[0] = sel.value; };
+    tit.oninput = () => c[1] = tit.value;
+    const mover = d => { const j = i + d; if (j < 0 || j >= plantillaActual.columnas.length) return; const L = plantillaActual.columnas; [L[i], L[j]] = [L[j], L[i]]; pintarColumnas(); };
+    caja.append(el("div", {class: "col-ed"}, el("span", {class: "n"}, String(i + 1)), sel, tit,
+      el("div", {class: "btn-list flex-nowrap gap-1"}, botonIcono("arrow-up", () => mover(-1), "Subir"), botonIcono("arrow-down", () => mover(1), "Bajar"),
+        botonIcono("x", () => { plantillaActual.columnas.splice(i, 1); pintarColumnas(); }, "Quitar columna", "btn-ghost-danger"))));
+  });
+}
+function cargarPlantilla(nombre) {
+  const p = S.plantillas.find(x => x.nombre === nombre); if (!p) return;
+  plantillaActual = JSON.parse(JSON.stringify(p));
+  $("edSel").value = p.nombre; $("edNombre").value = p.nombre; $("edFila").value = p.fila; $("edNumerar").checked = p.numerar; ponerTipos("et", p.tipos); pintarColumnas();
+}
+$("edSel").onchange = () => cargarPlantilla($("edSel").value);
+$("edAgregar").onclick = () => { plantillaActual.columnas.push(["UUID", CATALOGO.UUID]); pintarColumnas(); $("edCols").scrollTop = 1e6; };
+async function guardarPlantilla(comoNueva) {
+  const nombre = $("edNombre").value.trim(), original = $("edSel").value;
+  if (comoNueva && S.plantillas.some(p => p.nombre === nombre)) return aviso("Ya existe una plantilla con ese nombre; escribe otro.", true);
+  const p = {nombre, fila: +$("edFila").value || 1, numerar: $("edNumerar").checked, tipos: leerTipos("et"), columnas: plantillaActual.columnas};
+  const r = await hacer("/api/plantilla/guardar", {plantilla: p}, "Plantilla guardada");
+  if (!r) return;
+  if (!comoNueva && nombre !== original) await hacer("/api/plantilla/eliminar", {nombre: original});
+  plantillaActual = null; pintarReportes(); cargarPlantilla(nombre); $("repPlantilla").value = nombre; tiposDePlantilla();
+}
+$("edGuardar").onclick = () => guardarPlantilla(false);
+$("edCopia").onclick = () => guardarPlantilla(true);
+$("edBorrar").onclick = async () => { if (!confirm("¿Eliminar la plantilla " + $("edSel").value + "?")) return;
+  if (await hacer("/api/plantilla/eliminar", {nombre: $("edSel").value}, "Plantilla eliminada")) { plantillaActual = null; pintarReportes(); } };
+
+const hoy = new Date(), iso = d => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+const ini = iso(new Date(hoy.getFullYear(), hoy.getMonth() - 1, 1)), fin = iso(new Date(hoy.getFullYear(), hoy.getMonth(), 0));
+for (const p of ["desde", "repDesde", "viDesde"]) $(p).value = ini;
+for (const p of ["hasta", "repHasta", "viHasta"]) $(p).value = fin;
+chipsVisor();
+refrescar(true).then(() => { const v = location.hash.slice(1); if ($("v-" + v)) ir(v); else cargarAlmacen(); }); setInterval(refrescar, 3000);
+</script>
+</body>
+</html>
