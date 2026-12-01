@@ -10,4 +10,5 @@ datos/
 # Llaves y configuración local (Supabase, APP_SECRET)
 .env
 .env.*
+!.env.example
 .vercel/
