@@ -1,12 +1,3 @@
 {
-  "$schema": "https://openapi.vercel.sh/vercel.json",
-  "functions": {
-    "api/index.py": {
-      "maxDuration": 180,
-      "includeFiles": "{web/**,ui/**,certs/**,nube/**,portal.py,cfdi_lib.py}"
-    }
-  },
-  "rewrites": [
-    { "source": "/(.*)", "destination": "/api/index" }
-  ]
+  "$schema": "https://openapi.vercel.sh/vercel.json"
 }
