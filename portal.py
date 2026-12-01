@@ -6,6 +6,7 @@ El portal pide un captcha en cada inicio de sesión: la app lo muestra y la
 persona lo escribe. La lógica de formularios sigue la de la librería libre
 phpcfdi/cfdi-sat-scraper (licencia MIT), portada a Python.
 """
+import os
 import re
 from datetime import datetime, timedelta
 
@@ -39,6 +40,9 @@ CAMPOS = {
 # sí completa la cadena). La verificación del certificado nunca se desactiva.
 CIFRADOS = ("ECDHE+AESGCM:ECDHE+CHACHA20:ECDH+AESGCM:ECDH+AES:RSA+AESGCM:RSA+AES:"
             "HIGH:!aNULL:!eNULL:!MD5:!DSS:!DH")
+# Certificado intermedio público (GlobalSign) que portalcfdi no envía. Sin él,
+# fuera de Windows (por ejemplo en Vercel) la verificación TLS falla.
+INTERMEDIOS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "certs", "sat_intermedios.pem")
 
 
 def _contexto_tls():
@@ -48,6 +52,11 @@ def _contexto_tls():
     except Exception:
         import certifi
         ctx = ssl.create_default_context(cafile=certifi.where())
+    if os.path.exists(INTERMEDIOS):
+        try:
+            ctx.load_verify_locations(cafile=INTERMEDIOS)
+        except Exception:
+            pass
     try:
         ctx.set_ciphers(CIFRADOS)
     except Exception:
@@ -171,12 +180,29 @@ class SesionPortal:
         self.bitacora = bitacora or (lambda m: None)
         self.carpeta_diagnostico = carpeta_diagnostico
 
+    # ---------------------------------------------- guardar / restaurar sesión
+    def exportar(self):
+        """Estado serializable (cookies incluidas) para continuar en otra petición."""
+        cookies = [{"name": c.name, "value": c.value, "domain": c.domain, "path": c.path,
+                    "secure": c.secure, "expires": c.expires} for c in self.http.cookies]
+        return {"rfc": self.rfc, "activa": self.activa, "cookies": cookies}
+
+    @classmethod
+    def importar(cls, estado, bitacora=None):
+        s = cls(bitacora=bitacora)
+        for c in estado.get("cookies", []):
+            s.http.cookies.set(c["name"], c["value"], domain=c.get("domain") or "",
+                               path=c.get("path") or "/", secure=bool(c.get("secure")),
+                               expires=c.get("expires"))
+        s.rfc = estado.get("rfc", "")
+        s.activa = bool(estado.get("activa"))
+        return s
+
     def _diagnostico(self, nombre, pagina):
         """Guarda la respuesta del SAT (nunca la contraseña) para poder revisar un fallo."""
         if not self.carpeta_diagnostico:
             return
         try:
-            import os
             os.makedirs(self.carpeta_diagnostico, exist_ok=True)
             with open(os.path.join(self.carpeta_diagnostico, nombre), "w", encoding="utf-8") as f:
                 f.write(pagina)

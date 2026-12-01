@@ -6,3 +6,8 @@ __pycache__/
 # Datos fiscales y de ejecución (no subir)
 Descargas/
 datos/
+
+# Llaves y configuración local (Supabase, APP_SECRET)
+.env
+.env.*
+.vercel/

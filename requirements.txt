@@ -1,0 +1,7 @@
+# Dependencias de la versión en la nube (Vercel). La app de escritorio se instala con Instalar.bat.
+Flask>=3.0,<4
+requests>=2.32,<3
+lxml>=5.3
+XlsxWriter>=3.2,<4
+cryptography>=43
+certifi>=2024.8.30

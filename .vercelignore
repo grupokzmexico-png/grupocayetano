@@ -1,0 +1,13 @@
+# Solo la app de escritorio (Windows); no se sube a Vercel.
+app.py
+*.bat
+LEEME.txt
+interfaz.html
+interfaz_v3_anterior.html
+scripts/
+supabase/
+Descargas/
+datos/
+.venv/
+__pycache__/
+.env*
